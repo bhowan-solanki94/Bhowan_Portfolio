@@ -82,12 +82,23 @@ footer{padding:3rem 0;text-align:center;color:var(--mut)}
 @media(prefers-reduced-motion:reduce){.bar{transition:none}}
 #globe{position:relative;height:340px;overflow:hidden;margin-bottom:1rem;cursor:grab;touch-action:pan-y;user-select:none}
 #globe span{position:absolute;left:50%;top:50%;white-space:nowrap;font-weight:600;border:1px solid var(--acc);border-radius:99px;padding:.2rem .8rem;background:#0a1433}
+.slider{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.5rem}
+.slider>button{width:44px;height:44px;border-radius:50%;border:2px solid var(--acc);background:var(--card);color:var(--acc);font-size:1.8rem;line-height:1;cursor:pointer}
+.slider>button:disabled{opacity:.3;cursor:default}
+.slider .deck{touch-action:pan-y;user-select:none}
 .deck{display:grid;perspective:1100px;transform-style:preserve-3d;overflow:hidden;padding:1rem 0}
 .deck .job{grid-area:1/1;width:min(100%,34rem);justify-self:center;margin:0}
 .deck .job::before{display:none}
 .steps{justify-content:center;margin-top:1rem}
 .steps button:disabled{opacity:.4;cursor:default}
 @media(prefers-reduced-motion:reduce){.deck .job{transition:none}}
+.rise{transform-origin:50% 0;transition:opacity .8s,transform .8s}
+.rise.fold{opacity:0;transform:perspective(1000px) rotateX(-22deg) translateY(50px)}
+.tilt{transition:transform .15s}
+h1,h2{text-shadow:1px 1px 0 #2f55c4,2px 2px 0 #2646a8,3px 3px 0 #1b3a8f,0 10px 22px #0008}
+.btn{box-shadow:0 5px 0 #1b3a8f;transition:translate .15s,box-shadow .15s}
+.btn:hover{translate:0 -3px;box-shadow:0 8px 0 #1b3a8f}
+.btn:active{translate:0 3px;box-shadow:0 2px 0 #1b3a8f}
 @media(max-width:760px){.hero{grid-template-columns:1fr}section{padding-top:3rem}nav strong{width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -167,10 +178,25 @@ const deck=document.querySelector('.time'),jobs=[...deck.children];deck.classNam
 let cur=0;
 const nav=document.createElement('div');nav.className='pick steps';
 const mk=(t,s)=>{const b=document.createElement('button');b.type='button';b.textContent=t;b.onclick=()=>{cur+=s;place()};nav.appendChild(b);return b};
-const prev=mk('Newer role',-1),next=mk('Older role',1);deck.after(nav);
+const prev=mk('‹',-1),next=mk('›',1);prev.setAttribute('aria-label','Newer role');next.setAttribute('aria-label','Older role');
+const wrap=document.createElement('div');wrap.className='slider';deck.before(wrap);wrap.append(prev,deck,next);
+const go=s=>{const n=Math.min(jobs.length-1,Math.max(0,cur+s));if(n!==cur){cur=n;place()}};
+const side=e=>{const r=deck.getBoundingClientRect(),c=jobs[cur].offsetWidth/2,d=e.clientX-r.left-r.width/2;return d>c?1:d<-c?-1:0};
+let start=null;
+deck.onpointerdown=e=>start=e.clientX;
+deck.onpointerup=e=>{if(start===null)return;const dx=e.clientX-start;start=null;go(Math.abs(dx)>40?(dx<0?1:-1):side(e))};
+deck.onpointercancel=()=>start=null;
+deck.onpointermove=e=>{const s=side(e);deck.style.cursor=s>0?'e-resize':s<0?'w-resize':'grab'};
 function place(){jobs.forEach((j,i)=>{const d=i-cur;j.style.transform=`translateX(${d*62}%) translateZ(${-Math.abs(d)*220}px) rotateY(${-Math.sign(d)*40}deg)`;j.style.opacity=Math.abs(d)>1?0:d?.35:1;j.style.zIndex=10-Math.abs(d);j.inert=d!==0});prev.disabled=cur===0;next.disabled=cur===jobs.length-1}
 place();
 })();
+</script>
+<script>
+if('IntersectionObserver' in window&&matchMedia('(prefers-reduced-motion:no-preference)').matches){
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.remove('fold');io.unobserve(e.target)}}),{rootMargin:'0px 0px -60px 0px'});
+document.querySelectorAll('main>section:not(.hero),footer').forEach(s=>{if(s.getBoundingClientRect().top>innerHeight){s.classList.add('rise','fold');io.observe(s)}});
+if(matchMedia('(pointer:fine)').matches)document.querySelectorAll('.hero>div:first-child,#chart,#contact .card').forEach(el=>{el.classList.add('tilt');el.onpointermove=e=>{const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;el.style.transform=`perspective(900px) rotateX(${-y*7}deg) rotateY(${x*7}deg)`};el.onpointerleave=()=>el.style.transform=''});
+}
 </script>
 </body>
 </html>
